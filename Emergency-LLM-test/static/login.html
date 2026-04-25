@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统登录</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            /* 依然使用你的相对路径背景图片 */
+            background: url('login_background.png') no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* 顶部 Logo 区域 */
+        .logo-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 24px;
+            color: #1a2b4c;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .logo-header i {
+            font-size: 28px;
+            color: #3b5998;
+        }
+
+        /* 登录卡片主体 */
+        .login-card {
+            background-color: #ffffff;
+            padding: 40px 32px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-card h2 {
+            text-align: center;
+            color: #111;
+            margin-bottom: 8px;
+            font-size: 26px;
+            font-weight: 700;
+        }
+
+        .login-card p.subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 28px;
+            font-size: 14px;
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #222;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        /* 输入框包裹层，用于定位图标 */
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-wrapper i.icon-left {
+            position: absolute;
+            left: 14px;
+            color: #888;
+            font-size: 16px;
+        }
+
+        .input-wrapper i.icon-right {
+            position: absolute;
+            right: 14px;
+            color: #888;
+            font-size: 16px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .input-wrapper i.icon-right:hover {
+            color: #555;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            /* 为左右图标留出 padding 空间 */
+            padding: 12px 40px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            color: #333;
+        }
+
+        .input-wrapper input:focus {
+            border-color: #3b71ca;
+            box-shadow: 0 0 0 3px rgba(59, 113, 202, 0.1);
+        }
+
+        /* 忘记密码 */
+        .forgot-password {
+            text-align: right;
+            margin-bottom: 20px;
+        }
+
+        .forgot-password a {
+            color: #3b71ca;
+            text-decoration: none;
+            font-size: 13px;
+        }
+
+        .forgot-password a:hover {
+            text-decoration: underline;
+        }
+
+        /* 错误信息展示区 */
+        .error-message {
+            color: #e74c3c;
+            font-size: 13px;
+            margin-bottom: 15px;
+            text-align: center;
+            min-height: 18px;
+        }
+
+        /* 登录按钮 */
+        button.login-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #3b71ca;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button.login-btn:hover {
+            background-color: #2c59a6;
+        }
+
+        /* 底部操作区（记住我 & 注册） */
+        .form-footer {
+            margin-top: 16px;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #333;
+            cursor: pointer;
+        }
+
+        .remember-me input {
+            cursor: pointer;
+        }
+
+        .signup-link {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 13px;
+            color: #555;
+        }
+
+        .signup-link a {
+            color: #3b71ca;
+            text-decoration: none;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        .signup-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="logo-header">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>LOGIN</span>
+    </div>
+
+    <div class="login-card">
+        <h2>Welcome Back!</h2>
+        <p class="subtitle">Please log in to your account</p>
+
+        <form id="loginForm">
+            <div class="input-group">
+                <label for="username">Username or Email</label>
+                <div class="input-wrapper">
+                    <i class="fa-regular fa-user icon-left"></i>
+                    <input type="text" id="username" name="username" placeholder="Enter your username" required>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="password">Password</label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-lock icon-left"></i>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    <i class="fa-regular fa-eye-slash icon-right" id="togglePassword"></i>
+                </div>
+            </div>
+
+            <div class="forgot-password">
+                <a href="#">Forgot Password?</a>
+            </div>
+
+            <div id="errorMessage" class="error-message"></div>
+
+            <button type="submit" class="login-btn">Login</button>
+
+            <div class="form-footer">
+                <label class="remember-me">
+                    <input type="checkbox" name="remember"> Remember Me
+                </label>
+            </div>
+
+            <div class="signup-link">
+                Don't have an account? <a href="/register">Sign Up</a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // 1. 密码可见性切换逻辑
+        const togglePassword = document.getElementById('togglePassword');
+        const passwordInput = document.getElementById('password');
+
+        togglePassword.addEventListener('click', function () {
+            // 切换 type 属性
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+            // 切换眼睛图标
+            this.classList.toggle('fa-eye');
+            this.classList.toggle('fa-eye-slash');
+        });
+
+        // 2. 表单提交与后端 API 交互逻辑
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const usernameInput = document.getElementById('username').value;
+            const passInput = document.getElementById('password').value;
+            const errorDiv = document.getElementById('errorMessage');
+            const loginBtn = document.querySelector('.login-btn');
+
+            errorDiv.textContent = '';
+            loginBtn.textContent = 'Logging in...';
+            loginBtn.disabled = true;
+
+            const formData = new URLSearchParams();
+            formData.append('username', usernameInput);
+            formData.append('password', passInput);
+
+            try {
+                // ... 前面的 fetch 请求代码保持不变 ...
+                const response = await fetch('/api/login/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                // ======= 需要修改的是下面这段 if (response.ok) 逻辑 =======
+                if (response.ok) {
+                    // 1. 登录成功，保存 Token 到本地存储
+                    localStorage.setItem('access_token', data.access_token);
+                    
+                    // 2. 【核心步骤】：保存用户填写的用户名，供聊天界面读取
+                    localStorage.setItem('username', usernameInput);
+                    
+                    // 3. 提示并跳转到聊天界面
+                    // alert('登录成功！'); // 如果觉得弹窗太烦，可以把这行注释掉
+                    window.location.href = '/'; // 跳转到聊天界面
+                } else {
+                    // 登录失败，显示后端返回的错误信息
+                    errorDiv.textContent = data.detail || '用户名或密码错误';
+                }
+                // =========================================================
+
+            } catch (error) {
+                console.error('Error:', error);
+                errorDiv.textContent = '网络错误，无法连接到服务器';
+            } finally {
+                loginBtn.textContent = 'Login';
+                loginBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

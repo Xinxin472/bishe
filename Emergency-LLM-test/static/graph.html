@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>应急知识图谱可视化</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto p-4">
+    <div class="flex items-center justify-between mb-4">
+      <h1 class="text-2xl font-bold">应急知识图谱可视化</h1>
+      <a href="/" class="px-3 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">返回问答页</a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow p-4 mb-4">
+      <div class="flex gap-2">
+        <input id="keyword" class="flex-1 border rounded px-3 py-2" placeholder="输入关键词过滤图谱（如：火灾、化学品）" />
+        <button id="searchBtn" class="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700">查询</button>
+        <button id="resetBtn" class="px-4 py-2 rounded bg-slate-200 hover:bg-slate-300">重置</button>
+      </div>
+      <div id="meta" class="text-sm text-slate-600 mt-2"></div>
+    </div>
+
+    <div id="network" class="bg-white rounded-xl shadow" style="height: 78vh;"></div>
+  </div>
+
+  <script>
+    const networkContainer = document.getElementById("network");
+    const metaDiv = document.getElementById("meta");
+    let network = null;
+
+    function makeVisData(raw) {
+      const nodes = raw.nodes.map((n) => ({
+        id: n.id,
+        label: n.label,
+        shape: n.kind === "concept" ? "dot" : "box",
+        size: n.kind === "concept" ? 16 : 10,
+        color: n.kind === "concept" ? "#2563eb" : "#16a34a",
+        font: { size: 14, color: "#0f172a" },
+        title: n.kind === "chunk" ? `${n.source || ""}\n${n.doc_type || ""}` : n.label,
+      }));
+      const edges = raw.edges.map((e) => ({
+        from: e.source,
+        to: e.target,
+        color: { color: "#94a3b8" },
+        width: 1.2,
+      }));
+      return { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
+    }
+
+    async function loadGraph(keyword = "") {
+      const url = keyword ? `/api/graph/data?keyword=${encodeURIComponent(keyword)}` : "/api/graph/data";
+      const resp = await fetch(url);
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        metaDiv.textContent = data.message || "图谱加载失败";
+        if (network) network.destroy();
+        return;
+      }
+
+      metaDiv.textContent = `节点: ${data.nodes.length}  边: ${data.edges.length}  原始块: ${data.meta.chunk_count || 0}`;
+
+      const visData = makeVisData(data);
+      const options = {
+        physics: { stabilization: false, barnesHut: { springLength: 140 } },
+        interaction: { hover: true, multiselect: true, navigationButtons: true },
+        nodes: { borderWidth: 1 },
+      };
+      if (network) network.destroy();
+      network = new vis.Network(networkContainer, visData, options);
+    }
+
+    document.getElementById("searchBtn").addEventListener("click", () => {
+      const keyword = document.getElementById("keyword").value.trim();
+      loadGraph(keyword);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      document.getElementById("keyword").value = "";
+      loadGraph();
+    });
+
+    loadGraph();
+  </script>
+</body>
+</html>

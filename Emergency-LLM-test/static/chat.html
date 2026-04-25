@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>应急智能体问答界面</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', '"Noto Sans"', 'sans-serif'],},
+                    colors: {
+                        'emergency-blue': { '50': '#eff6ff', '100': '#dbeafe', '200': '#bfdbfe', '300': '#93c5fd', '400': '#60a5fa', '500': '#3b82f6', '600': '#2563eb', '700': '#1d4ed8', '800': '#1e40af', '900': '#1e3a8a', },
+                        'emergency-red': { '50': '#fef2f2', '100': '#fee2e2', '200': '#fecaca', '300': '#fca5a5', '400': '#f87171', '500': '#ef4444', '600': '#dc2626', '700': '#b91c1c', '800': '#991b1b', '900': '#7f1d1d', },
+                    },
+                    animation: { 'fade-in': 'fadeIn 0.3s ease-in', 'slide-up': 'slideUp 0.4s ease-out', 'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite', },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' }, },
+                        slideUp: { '0%': { transform: 'translateY(10px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' }, }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%); background-clip: padding-box; }
+        aside.custom-scrollbar::-webkit-scrollbar-track { background: rgba(31, 41, 55, 0.3); }
+        aside.custom-scrollbar::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(71, 85, 105, 0.8) 0%, rgba(51, 65, 85, 0.8) 100%); border-radius: 10px; }
+        aside.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, rgba(100, 116, 139, 0.9) 0%, rgba(71, 85, 105, 0.9) 100%); }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f3f4f6; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        #message-input { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); min-height: 50px; max-height: 200px; overflow-y: hidden; -ms-overflow-style: none; scrollbar-width: none; }
+        #message-input:focus { transform: translateY(-1px); }
+        #message-input::placeholder { font-weight: 400; letter-spacing: 0.01em; }
+        #message-input::-webkit-scrollbar { display: none; }
+        @keyframes messageSlideIn { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .message-enter { animation: messageSlideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes sendPulse { 0%, 100% { box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.3), 0 8px 10px -6px rgba(37, 99, 235, 0.3); } 50% { box-shadow: 0 15px 30px -5px rgba(37, 99, 235, 0.4), 0 10px 15px -6px rgba(37, 99, 235, 0.4); } }
+        #send-button:not(:disabled):hover { animation: sendPulse 2s ease-in-out infinite; }
+        @keyframes thinking { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .animate-thinking { animation: thinking 1.5s ease-in-out infinite; }
+        html, #message-container { scroll-behavior: smooth; }
+        .user-message { background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%); box-shadow: 0 4px 15px rgba(37, 99, 235, 0.3); transition: all 0.3s ease; }
+        .user-message:hover { box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4); transform: translateY(-1px); }
+        .ai-message { background: white; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08); transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .ai-message::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, #3b82f6, transparent); transition: left 0.5s ease; }
+        .ai-message:hover::before { left: 100%; }
+        .ai-message:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); transform: translateY(-1px); }
+        footer button:hover { transform: translateY(-2px); }
+        footer button:active { transform: translateY(0); }
+        #send-button svg { transition: transform 0.3s ease; }
+        #send-button:hover svg { transform: rotate(-45deg) scale(1.1); }
+        #send-button:active svg { transform: rotate(-45deg) scale(0.95); }
+        @media (max-width: 640px) { #message-input { font-size: 16px; } .message-enter { animation-duration: 0.3s; } #message-container, footer { padding: 1rem; } }
+        .ai-message table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9rem; }
+        .ai-message th, .ai-message td { border: 1px solid #d1d5db; padding: 8px 12px; text-align: left; }
+        .ai-message th { background-color: #f3f4f6; font-weight: 600; color: #374151; }
+        .ai-message tbody tr:nth-child(even) { background-color: #f9fafb; }
+        .ai-message pre { background: linear-gradient(135deg, #1f2937 0%, #111827 100%); border-radius: 12px; padding: 16px; margin: 16px 0; overflow-x: auto; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15); border: 1px solid #374151; position: relative; }
+        .ai-message pre::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899); border-radius: 12px 12px 0 0; }
+        .ai-message pre code { font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Consolas', monospace; font-size: 0.875rem; line-height: 1.7; color: #e5e7eb; background: transparent; padding: 0; border: none; }
+        .ai-message code:not(pre code) { background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%); color: #dc2626; padding: 2px 8px; border-radius: 6px; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.875em; border: 1px solid #d1d5db; font-weight: 500; }
+        .ai-message blockquote { border-left: 4px solid #3b82f6; background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%); padding: 16px 20px; margin: 16px 0; border-radius: 0 12px 12px 0; font-style: italic; color: #4b5563; box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1); }
+        .ai-message ul, .ai-message ol { margin: 8px 0; padding-left: 20px; }
+        .ai-message ul { list-style-type: disc; }
+        .ai-message ol { list-style-type: decimal; }
+        .ai-message li { margin: 4px 0; line-height: 1.5; color: #374151; }
+        .ai-message li::marker { color: #3b82f6; font-weight: bold; }
+        .ai-message h1, .ai-message h2, .ai-message h3, .ai-message h4, .ai-message h5, .ai-message h6 { font-weight: 700; line-height: 1.3; color: #111827; margin-top: 1.5em; margin-bottom: 0.5em; }
+        .ai-message h1 { font-size: 1.5rem; padding-left: 10px; border-left: 4px solid #2563eb; }
+        .ai-message h2 { font-size: 1.25rem; padding-left: 8px; border-left: 3px solid #3b82f6; }
+        .ai-message h3 { font-size: 1.1rem; padding-left: 8px; border-left: 2px solid #60a5fa; }
+        .ai-message a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; transition: all 0.2s ease; }
+        .ai-message a:hover { color: #1d4ed8; text-decoration-thickness: 2px; }
+        .ai-message hr { border: none; height: 2px; background: linear-gradient(90deg, transparent, #d1d5db, transparent); margin: 24px 0; }
+        .ai-message img { max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); margin: 16px 0; }
+        .ai-message p { margin: 0 0 10px 0; line-height: 1.6; color: #374151; }
+        .ai-message p:last-child { margin-bottom: 0; }
+        .hljs { background: transparent !important; padding: 0 !important; }
+        .hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name { color: #f472b6 !important; }
+        .hljs-string, .hljs-attr { color: #a5f3a6 !important; }
+        .hljs-number, .hljs-literal { color: #fcd34d !important; }
+        .hljs-comment { color: #6b7280 !important; font-style: italic; }
+        .hljs-function, .hljs-title { color: #93c5fd !important; }
+        .hljs-variable, .hljs-params { color: #fda4af !important; }
+        .hljs-type, .hljs-class { color: #a78bfa !important; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-50 via-blue-50 to-gray-100 font-sans antialiased h-full overflow-hidden"> 
+
+    <div class="flex h-full max-h-screen">
+        <aside class="w-72 bg-gradient-to-b from-gray-900 via-gray-900 to-gray-950 text-gray-300 flex-col hidden sm:flex shadow-2xl relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-64 h-64 bg-emergency-blue-600 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-pulse-slow"></div>
+            <div class="absolute bottom-0 left-0 w-64 h-64 bg-purple-600 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-pulse-slow" style="animation-delay: 1s;"></div>
+            
+            <div class="p-6 border-b border-gray-800 relative z-10">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emergency-blue-500 to-blue-600 flex items-center justify-center shadow-lg ring-2 ring-blue-500/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3zM7.5 11.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5S9 9.17 9 10s-.67 1.5-1.5 1.5zM12 17c-2.33 0-4.32-1.45-5.12-3.5h1.67c.69 1.19 1.97 2 3.45 2s2.75-.81 3.45-2h1.67c-.8 2.05-2.79 3.5-5.12 3.5zm4.5-5.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white tracking-tight">应急智能体</h1>
+                        <span class="text-xs text-gray-500 font-medium">AI-Powered System</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 relative z-10">
+                <button id="new-chat-btn" class="w-full bg-gradient-to-r from-emergency-blue-600 via-blue-600 to-blue-500 text-white px-4 py-3 rounded-xl font-semibold hover:from-emergency-blue-700 hover:via-blue-700 hover:to-blue-600 transition-all duration-300 shadow-lg shadow-blue-500/50 hover:shadow-xl hover:shadow-blue-500/60 hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center group">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 group-hover:rotate-90 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+                    新的会话
+                </button>
+            </div>
+
+            <nav id="history-list" class="flex-1 overflow-y-auto px-4 space-y-2 relative z-10 custom-scrollbar">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 px-2">历史记录</h3>
+                <div id="empty-history" class="text-center py-8">
+                    <p class="text-gray-500 text-sm">暂无历史记录</p>
+                </div>
+            </nav>
+
+            <div class="p-4 border-t border-gray-800 relative z-10 bg-gray-900/50 backdrop-blur-sm">
+                <div class="flex items-center space-x-3 p-2 rounded-xl hover:bg-gray-800/50 transition-all duration-200 cursor-pointer">
+                    <div id="user-avatar-text" class="w-11 h-11 rounded-xl bg-gradient-to-br from-gray-500 to-gray-700 flex items-center justify-center font-bold text-white shadow-lg ring-2 ring-gray-500/30 uppercase">未</div>
+                    <div class="flex-1 min-w-0">
+                        <p id="sidebar-username" class="text-sm font-semibold text-gray-100 truncate">未登录访客</p>
+                        <p class="text-xs text-gray-500 flex items-center mt-0.5">
+                            <span id="user-status-dot" class="w-2 h-2 bg-gray-500 rounded-full mr-1.5"></span>
+                            <span id="user-status-text">请先登录</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col max-h-screen relative">
+            <header class="bg-white/80 backdrop-blur-xl shadow-lg shadow-gray-200/50 p-5 flex justify-between items-center z-10 border-b border-gray-200/50 relative">
+                <div class="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emergency-blue-500 to-transparent"></div>
+                <div class="flex items-center space-x-4">
+                    <button id="mobile-menu-btn" class="sm:hidden p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-all duration-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    </button>
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emergency-blue-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor"><path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3z"/></svg>
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-900 tracking-tight">应急智能体</h2>
+                        <p class="text-sm text-gray-600 flex items-center mt-0.5">
+                            <span class="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>在线服务中
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-3">
+                    <a href="/graph" target="_blank" class="px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-xl transition-all duration-200 shadow-md shadow-emerald-500/30" title="打开知识图谱可视化">知识图谱</a>
+                    <a href="http://218.199.69.58:5000" target="_blank" class="px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 rounded-xl transition-all duration-200 shadow-md shadow-indigo-500/30" title="打开模型微调平台">微调平台</a>
+                    <a id="auth-btn" href="/login" class="px-5 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-xl transition-all duration-200 shadow-sm cursor-pointer">登录</a>
+                </div>
+            </header>
+
+            <div id="message-container" class="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 bg-gradient-to-b from-gray-50 to-white custom-scrollbar">
+                </div>
+
+            <footer class="bg-white/90 backdrop-blur-xl border-t border-gray-200/50 p-5 shadow-2xl relative">
+                <div class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-emergency-blue-400 to-transparent"></div>
+
+                <div class="flex w-full mb-4 space-x-1">
+                    <button class="mode-button active flex-1 py-3 px-4 bg-gradient-to-r from-emergency-blue-600 to-blue-600 text-white rounded-xl font-semibold text-sm shadow-lg border-blue-500/20" data-mode="normal">智能问答</button>
+                    <button class="mode-button flex-1 py-3 px-4 bg-gradient-to-r from-gray-100 to-gray-200 text-gray-700 rounded-xl font-semibold text-sm shadow-sm border-gray-300/50" data-mode="case">情景分析</button>
+                    <button class="mode-button flex-1 py-3 px-4 bg-gradient-to-r from-gray-100 to-gray-200 text-gray-700 rounded-xl font-semibold text-sm shadow-sm border-gray-300/50" data-mode="plan">预案编写</button>
+                </div>
+
+                <div id="mode-hint" class="mb-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg hidden">
+                    <div class="flex items-start space-x-2">
+                        <div class="text-sm">
+                            <p class="font-semibold text-blue-800 mb-1">交互式预案编写模式</p>
+                            <p class="text-blue-700">AI专家将通过提问的方式，逐步帮助您完善应急预案。请根据AI的问题提供详细信息，以便生成更贴合实际的预案。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-3">
+                    <div class="flex-1 relative">
+                        <textarea id="message-input" rows="1" class="w-full p-3 pr-12 bg-gray-50 border-2 border-gray-200 rounded-xl focus:outline-none resize-none focus:bg-white focus:border-emergency-blue-400 transition-all duration-200 text-gray-800 placeholder-gray-400 shadow-sm focus:shadow-lg" placeholder="输入您的问题或指令..." oninput="autoResize(this)"></textarea>
+                    </div>
+                    <button id="send-button" class="bg-gradient-to-r from-emergency-blue-600 to-blue-500 text-white p-3 rounded-xl font-semibold hover:from-emergency-blue-700 transition-all duration-300 shadow-lg shadow-blue-500/40 hover:scale-105 active:scale-95 flex-shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        const API_BASE_URL = window.location.origin;
+        let chatHistory = [];
+        let isWaitingForResponse = false;
+        let currentMode = 'normal';
+        let currentUsername = '未登录访客';
+        let currentSessionId = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkLoginStatus();
+        });
+
+        // 动态更新输入框占位符
+        function updatePlaceholder() {
+            const token = localStorage.getItem('access_token');
+            const msgInput = document.getElementById('message-input');
+            
+            if (!token) {
+                msgInput.placeholder = '🚫 请先点击右上方登录后再进行对话...';
+                return;
+            }
+            
+            const placeholders = {
+                'normal': '输入您的问题或指令...',
+                'case': '描述您遇到的应急情景，我将为您分析...',
+                'plan': '描述您需要编写的应急预案（如：编写化工厂火灾应急预案）...'
+            };
+            msgInput.placeholder = placeholders[currentMode];
+        }
+
+        function checkLoginStatus() {
+            const authBtn = document.getElementById('auth-btn');
+            const sidebarUsername = document.getElementById('sidebar-username');
+            const userAvatarText = document.getElementById('user-avatar-text');
+            const userStatusDot = document.getElementById('user-status-dot');
+            const userStatusText = document.getElementById('user-status-text');
+            const msgInput = document.getElementById('message-input');
+            const sendBtn = document.getElementById('send-button');
+
+            const token = localStorage.getItem('access_token');
+            const username = localStorage.getItem('username'); 
+
+            if (token) {
+                currentUsername = username || '用户';
+                authBtn.textContent = '退出';
+                authBtn.href = '#'; 
+                authBtn.classList.remove('bg-white', 'text-gray-700', 'border-gray-300', 'hover:bg-gray-50');
+                authBtn.classList.add('bg-red-50', 'text-red-600', 'border-red-200', 'hover:bg-red-100');
+                
+                authBtn.onclick = (e) => {
+                    e.preventDefault();
+                    if (confirm('确定要退出登录吗？')) {
+                        localStorage.removeItem('access_token');
+                        localStorage.removeItem('username');
+                        window.location.reload(); 
+                    }
+                };
+
+                sidebarUsername.textContent = currentUsername;
+                userAvatarText.textContent = currentUsername.charAt(0).toUpperCase();
+                userAvatarText.classList.remove('from-gray-500', 'to-gray-700', 'ring-gray-500/30');
+                userAvatarText.classList.add('from-blue-500', 'via-blue-600', 'to-purple-600', 'ring-blue-500/30');
+                
+                userStatusDot.classList.remove('bg-gray-500');
+                userStatusDot.classList.add('bg-green-500', 'animate-pulse');
+                userStatusText.textContent = '在线';
+
+                // 登录状态下，解锁输入区域
+                msgInput.readOnly = false;
+                msgInput.onclick = null;
+                sendBtn.disabled = false;
+                sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                updatePlaceholder();
+                loadHistorySessions(); 
+            } else {
+                currentUsername = '未登录访客';
+                authBtn.textContent = '登录';
+                authBtn.href = '/login';
+                authBtn.onclick = null; 
+
+                // ========== 【核心：未登录强拦截机制】 ==========
+                msgInput.readOnly = true; // 只读，禁止输入
+                updatePlaceholder();
+                
+                // 点击输入框时强制弹窗拦截
+                msgInput.onclick = () => {
+                    alert('请先登录！');
+                    window.location.href = '/login';
+                };
+                
+                // 禁用发送按钮
+                sendBtn.disabled = true;
+                sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // ========== 加载历史会话列表 (含三点菜单) ==========
+        async function loadHistorySessions() {
+            const token = localStorage.getItem('access_token');
+            if (!token) return; 
+
+            try {
+                const response = await fetch('/api/chat/sessions', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const sessions = await response.json();
+                    const historyList = document.getElementById('history-list');
+                    
+                    historyList.innerHTML = '<h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 px-2">历史记录</h3>';
+
+                    if (sessions.length === 0) {
+                        historyList.innerHTML += `<div id="empty-history" class="text-center py-8"><p class="text-gray-500 text-sm">暂无历史记录</p></div>`;
+                    } else {
+                        sessions.forEach(session => {
+                            const sessionItem = document.createElement('div');
+                            const isActive = currentSessionId === session.id;
+                            sessionItem.className = `group flex items-center justify-between p-2 rounded-xl hover:bg-gray-800/80 transition-colors cursor-pointer mb-1 ${isActive ? 'bg-gray-800/80' : ''}`;
+                            
+                            sessionItem.onclick = () => {
+                                document.querySelectorAll('#history-list .group').forEach(el => el.classList.remove('bg-gray-800/80'));
+                                sessionItem.classList.add('bg-gray-800/80');
+                                loadMessagesForSession(session.id); 
+                            };
+
+                            sessionItem.innerHTML = `
+                                <div class="flex items-center space-x-3 overflow-hidden flex-1 px-1">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-500 flex-shrink-0 group-hover:text-blue-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                                    </svg>
+                                    <span id="session-title-${session.id}" class="text-sm text-gray-300 truncate select-none">${escapeHTML(session.title)}</span>
+                                </div>
+                                <div class="relative flex-shrink-0">
+                                    <button onclick="toggleDropdown(event, ${session.id})" class="p-1 text-gray-400 hover:text-white hover:bg-gray-700 rounded-md transition-all opacity-0 group-hover:opacity-100 focus:opacity-100" title="选项">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                                        </svg>
+                                    </button>
+                                    <div id="dropdown-${session.id}" class="hidden absolute right-0 mt-1 w-28 bg-gray-800 border border-gray-700 rounded-lg shadow-xl z-50 py-1 overflow-hidden transform origin-top-right transition-all">
+                                        <button onclick="renameSession(event, ${session.id}, '${escapeHTML(session.title).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors flex items-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                            重命名
+                                        </button>
+                                        <button onclick="deleteSession(event, ${session.id})" class="w-full text-left px-3 py-2 text-sm text-red-400 hover:bg-gray-700 hover:text-red-300 transition-colors flex items-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                            删除
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            historyList.appendChild(sessionItem);
+                        });
+                    }
+                }
+            } catch (error) {
+                console.error("加载历史记录失败:", error);
+            }
+        }
+
+        // ========== 下拉菜单控制 ==========
+        function toggleDropdown(event, sessionId) {
+            event.stopPropagation(); 
+            document.querySelectorAll('[id^="dropdown-"]').forEach(el => {
+                if (el.id !== `dropdown-${sessionId}`) el.classList.add('hidden');
+            });
+            const dropdown = document.getElementById(`dropdown-${sessionId}`);
+            dropdown.classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (event) => {
+            document.querySelectorAll('[id^="dropdown-"]').forEach(el => {
+                if (!el.classList.contains('hidden') && !el.contains(event.target)) {
+                    el.classList.add('hidden');
+                }
+            });
+        });
+
+        // ========== 重命名与删除 ==========
+        async function renameSession(event, sessionId, currentTitle) {
+            event.stopPropagation(); 
+            document.getElementById(`dropdown-${sessionId}`).classList.add('hidden');
+
+            const newTitle = prompt("请输入新的会话名称：", currentTitle);
+            if (!newTitle || newTitle.trim() === '' || newTitle === currentTitle) return;
+
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/chat/${sessionId}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title: newTitle.trim() })
+                });
+
+                if (response.ok) {
+                    document.getElementById(`session-title-${sessionId}`).textContent = newTitle.trim();
+                } else alert("重命名失败，请重试！");
+            } catch (error) { console.error("重命名出错:", error); }
+        }
+
+        async function deleteSession(event, sessionId) {
+            event.stopPropagation(); 
+            document.getElementById(`dropdown-${sessionId}`).classList.add('hidden');
+
+            if (!confirm("确定要删除此对话及其所有聊天记录吗？该操作不可恢复。")) return;
+
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/chat/${sessionId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    if (currentSessionId === sessionId) {
+                        currentSessionId = null;
+                        chatHistory = [];
+                        document.getElementById('message-container').innerHTML = '';
+                    }
+                    loadHistorySessions();
+                } else alert("删除失败，请重试！");
+            } catch (error) { console.error("删除出错:", error); }
+        }
+
+        // ========== 根据会话ID拉取历史消息并渲染 ==========
+        async function loadMessagesForSession(sessionId) {
+            const token = localStorage.getItem('access_token');
+            if (!token) return;
+
+            currentSessionId = sessionId;
+            chatHistory = []; 
+            const messageContainer = document.getElementById('message-container');
+            messageContainer.innerHTML = '<div class="text-center text-gray-400 py-4 text-sm animate-pulse">正在加载历史消息...</div>';
+
+            try {
+                const response = await fetch(`/api/chat/${sessionId}/messages`, {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const messages = await response.json();
+                    messageContainer.innerHTML = ''; 
+                    
+                    messages.forEach(msg => {
+                        chatHistory.push({ role: msg.role, content: msg.content });
+                        
+                        if (msg.role === 'user') {
+                            const userHtml = `
+                                <div class="flex justify-end message-enter mb-4">
+                                    <div class="max-w-xl lg:max-w-2xl">
+                                        <div class="user-message p-4 text-white rounded-2xl shadow-lg">
+                                            <p class="leading-relaxed">${escapeHTML(msg.content)}</p>
+                                        </div>
+                                        <p class="text-xs text-gray-500 text-right mt-2">${escapeHTML(currentUsername)}</p>
+                                    </div>
+                                </div>
+                            `;
+                            messageContainer.insertAdjacentHTML('beforeend', userHtml);
+                        } else if (msg.role === 'assistant') {
+                            const aiHtml = `
+                                <div class="flex justify-start message-enter mb-4">
+                                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emergency-blue-600 to-blue-500 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 mr-4 shadow-lg ring-2 ring-blue-500/20 relative">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor">
+                                            <path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3z"/>
+                                        </svg>
+                                    </div>
+                                    <div class="max-w-xl lg:max-w-3xl flex-1 overflow-hidden">
+                                        <div class="ai-message p-5 rounded-2xl shadow-xl w-full">
+                                            <div class="text-gray-800 leading-relaxed overflow-x-auto">${formatAIResponse(msg.content)}</div>
+                                        </div>
+                                        <p class="text-xs text-gray-500 mt-2">智能体</p>
+                                    </div>
+                                </div>
+                            `;
+                            messageContainer.insertAdjacentHTML('beforeend', aiHtml);
+                        }
+                    });
+                    messageContainer.scrollTop = messageContainer.scrollHeight;
+                } else {
+                    messageContainer.innerHTML = '<div class="text-center text-red-500 py-4">加载失败，请重试</div>';
+                }
+            } catch (error) {
+                console.error("加载消息失败:", error);
+                messageContainer.innerHTML = '<div class="text-center text-red-500 py-4">网络错误</div>';
+            }
+        }
+
+        if (typeof marked !== 'undefined') {
+            marked.setOptions({
+                renderer: new marked.Renderer(),
+                highlight: function(code, lang) {
+                    if (typeof hljs !== 'undefined' && lang && hljs.getLanguage(lang)) {
+                        try { return hljs.highlight(code, { language: lang }).value; } catch (e) {}
+                    }
+                    if (typeof hljs !== 'undefined') {
+                        try { return hljs.highlightAuto(code).value; } catch (e) {}
+                    }
+                    return code;
+                },
+                breaks: true,
+                gfm: true
+            });
+        }
+
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight) + 'px';
+        }
+
+        document.getElementById('new-chat-btn').addEventListener('click', () => {
+            chatHistory = [];
+            document.getElementById('message-container').innerHTML = '';
+            currentSessionId = null; 
+            document.querySelectorAll('#history-list .group').forEach(el => el.classList.remove('bg-gray-800/80'));
+        });
+
+        const sendButton = document.getElementById('send-button');
+        const messageInput = document.getElementById('message-input');
+        const messageContainer = document.getElementById('message-container');
+
+        async function sendMessage() {
+            const messageText = messageInput.value.trim();
+            if (messageText === '' || isWaitingForResponse) return;
+
+            const token = localStorage.getItem('access_token');
+            // 【安全检测】虽然前面拦截了，这里依然保留双重检测
+            if (!token) {
+                alert('请先登录后再进行对话！');
+                window.location.href = '/login';
+                return;
+            }
+
+            if (!currentSessionId) {
+                try {
+                    const chatTitle = messageText.length > 15 ? messageText.substring(0, 15) + '...' : messageText;
+                    const sessionRes = await fetch('/api/chat/', { 
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json' 
+                        },
+                        body: JSON.stringify({ title: chatTitle })
+                    });
+                    
+                    if(sessionRes.ok) {
+                        const sessionData = await sessionRes.json();
+                        currentSessionId = sessionData.id;
+                        loadHistorySessions(); 
+                    } else if(sessionRes.status === 401) {
+                        alert('登录已过期，请重新登录！');
+                        window.location.href = '/login';
+                        return;
+                    }
+                } catch(e) {
+                    console.error("请求创建会话异常:", e);
+                    return; 
+                }
+            }
+
+            isWaitingForResponse = true;
+            sendButton.disabled = true;
+            sendButton.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const userMessageHTML = `
+                <div class="flex justify-end message-enter mb-4">
+                    <div class="max-w-xl lg:max-w-2xl">
+                        <div class="user-message p-4 text-white rounded-2xl shadow-lg">
+                            <p class="leading-relaxed">${escapeHTML(messageText)}</p>
+                        </div>
+                        <p class="text-xs text-gray-500 text-right mt-2">${escapeHTML(currentUsername)} · ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</p>
+                    </div>
+                </div>
+            `;
+            messageContainer.insertAdjacentHTML('beforeend', userMessageHTML);
+            
+            messageInput.value = '';
+            autoResize(messageInput);
+            messageContainer.scrollTop = messageContainer.scrollHeight;
+
+            const aiMessageId = 'ai-message-' + Date.now();
+            const aiResponseHTML = `
+                <div class="flex justify-start message-enter mb-4" id="${aiMessageId}">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emergency-blue-600 to-blue-500 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 mr-4 shadow-lg ring-2 ring-blue-500/20 relative">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3z"/>
+                        </svg>
+                    </div>
+                    <div class="max-w-xl lg:max-w-3xl flex-1 overflow-hidden">
+                        <div class="ai-message p-5 rounded-2xl shadow-xl w-full">
+                            <div class="text-gray-800 leading-relaxed overflow-x-auto" id="${aiMessageId}-content">
+                                <span class="inline-flex items-center text-gray-500 animate-thinking">AI正在思考中...</span>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">智能体</p>
+                    </div>
+                </div>
+            `;
+            messageContainer.insertAdjacentHTML('beforeend', aiResponseHTML);
+            messageContainer.scrollTop = messageContainer.scrollHeight;
+
+            try {
+                await getAIResponse(messageText, aiMessageId, token);
+            } catch (error) {
+                document.getElementById(`${aiMessageId}-content`).innerHTML = `<div class="text-red-600 font-bold">错误: ${escapeHTML(error.message)}</div>`;
+            } finally {
+                isWaitingForResponse = false;
+                sendButton.disabled = false;
+                sendButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        async function getAIResponse(message, aiMessageId, token) {
+            const contentDiv = document.getElementById(`${aiMessageId}-content`);
+            let aiResponseText = '';
+            
+            try {
+                const controller = new AbortController();
+                const response = await fetch(`${API_BASE_URL}/api/chat/getMessageWeb`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}` 
+                    },
+                    body: JSON.stringify({
+                        session_id: currentSessionId, 
+                        userMessage: message,
+                        history: chatHistory,
+                        mode: currentMode
+                    }),
+                    signal: controller.signal
+                });
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    aiResponseText += decoder.decode(value, { stream: true });
+                    contentDiv.innerHTML = formatAIResponse(aiResponseText);
+                    messageContainer.scrollTop = messageContainer.scrollHeight;
+                }
+
+                if (aiResponseText.trim()) {
+                    chatHistory.push({ role: 'user', content: message });
+                    chatHistory.push({ role: 'assistant', content: aiResponseText });
+                }
+
+            } catch (error) {
+                console.error(error);
+                throw new Error("网络错误或服务不可用");
+            }
+        }
+
+        function formatAIResponse(text) {
+            if (typeof marked !== 'undefined') {
+                try {
+                    let html = marked.parse(text);
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = html;
+                    tempDiv.querySelectorAll('a').forEach(a => {
+                        a.setAttribute('target', '_blank');
+                        a.setAttribute('rel', 'noopener noreferrer');
+                    });
+                    return tempDiv.innerHTML;
+                } catch (e) {
+                    return fallbackFormatAIResponse(text);
+                }
+            }
+            return fallbackFormatAIResponse(text);
+        }
+
+        function fallbackFormatAIResponse(text) {
+            let formatted = escapeHTML(text);
+            formatted = formatted.replace(/\n\n/g, '<div class="h-3"></div>');
+            formatted = formatted.replace(/\n/g, '<br>');
+            return formatted;
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m];
+            });
+        }
+
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // 界面交互
+        document.querySelectorAll('.mode-button').forEach(button => {
+            button.addEventListener('click', function() {
+                document.querySelectorAll('.mode-button').forEach(btn => {
+                    btn.classList.remove('active', 'from-emergency-blue-600', 'to-blue-600', 'text-white', 'shadow-lg');
+                    btn.classList.add('from-gray-100', 'to-gray-200', 'text-gray-700', 'shadow-sm');
+                });
+                this.classList.add('active', 'from-emergency-blue-600', 'to-blue-600', 'text-white', 'shadow-lg');
+                this.classList.remove('from-gray-100', 'to-gray-200', 'text-gray-700', 'shadow-sm');
+
+                currentMode = this.dataset.mode;
+                updatePlaceholder();
+                
+                const modeHint = document.getElementById('mode-hint');
+                currentMode === 'plan' ? modeHint.classList.remove('hidden') : modeHint.classList.add('hidden');
+            });
+        });
+
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const sidebar = document.querySelector('aside');
+        if (mobileMenuBtn && sidebar) {
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-black bg-opacity-50 z-40 hidden sm:hidden backdrop-blur-sm transition-opacity duration-300';
+            document.body.appendChild(overlay);
+
+            sidebar.classList.add('fixed', 'inset-y-0', 'left-0', 'z-50', 'transform', '-translate-x-full', 'transition-transform', 'duration-300', 'sm:translate-x-0', 'sm:static');
+
+            const toggleMenu = () => {
+                sidebar.classList.toggle('-translate-x-full');
+                overlay.classList.toggle('hidden');
+            };
+            mobileMenuBtn.addEventListener('click', toggleMenu);
+            overlay.addEventListener('click', toggleMenu);
+        }
+    </script>
+</body>
+</html>
